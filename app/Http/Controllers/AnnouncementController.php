@@ -579,11 +579,22 @@ class AnnouncementController extends Controller
         if (!$user) {
             return response()->json(['error' => 'Utilisateur non trouvé'], 404);
         }
+
         $favoriteIds = $user->favorites()->pluck('announcement_id');
 
-        $announcements = Announcement::with(['photos', 'user', 'category'])
-            ->whereIn('id', $favoriteIds)
-            ->orderBy('created_at', 'desc')
+        $query = Announcement::with(['photos', 'user', 'category'])
+            ->whereIn('id', $favoriteIds);
+
+        // Ajout de la recherche
+        if ($request->has('search')) {
+            $searchTerm = $request->get('search');
+            $query->where(function($q) use ($searchTerm) {
+                $q->where('title', 'like', '%'.$searchTerm.'%')
+                    ->orWhere('description', 'like', '%'.$searchTerm.'%');
+            });
+        }
+
+        $announcements = $query->orderBy('created_at', 'desc')
             ->paginate($request->get('per_page', 12));
 
         return AnnouncementResource::collection($announcements);
